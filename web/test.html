@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Game Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        #messages { border: 1px solid #ccc; padding: 10px; height: 300px; overflow-y: auto; margin-top: 20px; }
+        input { padding: 8px; width: 300px; }
+        button { padding: 8px 20px; margin-left: 10px; }
+        .system { color: #666; font-style: italic; }
+        .player-joined { color: green; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Game Room Test</h1>
+    <div id="joinSection">
+        <input id="nicknameInput" type="text" placeholder="Enter your nickname">
+        <button onclick="joinGame()">Join Game</button>
+    </div>
+    <div id="messages"></div>
+
+    <script>
+        const roomID = 'test-room'; // You can change this
+        const ws = new WebSocket(`ws://localhost:8080/game?room=${roomID}`);
+        let joined = false;
+
+        ws.onopen = () => {
+            console.log('Connected to server!');
+            addMessage('Connected to room: ' + roomID, 'system');
+        };
+
+        ws.onmessage = (event) => {
+            console.log('Received:', event.data);
+            const msg = JSON.parse(event.data);
+
+            if (msg.Type === 'player_joined') {
+                addMessage(`Player "${msg.Data.nickname}" joined! (${msg.Data.playerCount} players in room)`, 'player-joined');
+            } else {
+                addMessage('Server message: ' + JSON.stringify(msg.Data), 'system');
+            }
+        };
+
+        ws.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            addMessage('Connection error!', 'system');
+        };
+
+        ws.onclose = () => {
+            console.log('Disconnected');
+            addMessage('Disconnected from server', 'system');
+        };
+
+        function joinGame() {
+            const input = document.getElementById('nicknameInput');
+            const nickname = input.value.trim();
+
+            if (!nickname) {
+                alert('Please enter a nickname!');
+                return;
+            }
+
+            // Send join action
+            ws.send(JSON.stringify({
+                type: "player_join",
+                data: nickname
+            }));
+
+            addMessage(`You are joining as "${nickname}"...`, 'system');
+            input.disabled = true;
+            joined = true;
+        }
+
+        function addMessage(msg, className = '') {
+            const div = document.getElementById('messages');
+            const p = document.createElement('p');
+            p.textContent = msg;
+            if (className) p.className = className;
+            div.appendChild(p);
+            div.scrollTop = div.scrollHeight;
+        }
+    </script>
+</body>
+</html>
